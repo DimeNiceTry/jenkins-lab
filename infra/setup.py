@@ -53,7 +53,7 @@ def prepare():
     for name in ('JENKINS_ADMIN_PASSWORD', 'NEXUS_ADMIN_PASSWORD',
                  'NEXUS_PIPELINE_PASSWORD', 'SONAR_ADMIN_PASSWORD'):
         if not values.get(name):
-            values[name] = secrets.token_urlsafe(24)
+            values[name] = secrets.token_urlsafe(24) + 'Aa1!'
     save_env(values)
     return values
 
