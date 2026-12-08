@@ -1,0 +1,80 @@
+pipeline {
+    agent any
+
+    options {
+        skipDefaultCheckout(true)
+        disableConcurrentBuilds()
+        timeout(time: 10, unit: 'MINUTES')
+    }
+
+    parameters {
+        string(name: 'RELEASE', description: 'Release ID published by jenkins-lab-build')
+        string(name: 'GIT_REVISION', description: 'The full Git SHA used by the build')
+        string(name: 'ARTIFACT_SHA256', description: 'SHA-256 of the JAR uploaded to Nexus')
+    }
+
+    environment {
+        NEXUS_URL = 'http://nexus:8081'
+        NEXUS_CREDENTIALS_ID = 'nexus_cred'
+        NEXUS_REPOSITORY = 'lab-artifacts'
+    }
+
+    stages {
+        stage('Download from Nexus') {
+            steps {
+                script {
+                    if (!(params.RELEASE ==~ /[0-9]+-[a-f0-9]{12}-[0-9]{14}/) ||
+                        !(params.GIT_REVISION ==~ /[a-f0-9]{40}/) ||
+                        !(params.ARTIFACT_SHA256 ==~ /[a-f0-9]{64}/) ||
+                        params.RELEASE.split('-')[1] != params.GIT_REVISION.take(12)) {
+                        error('Provide a matching release, Git revision and SHA-256 from the build job.')
+                    }
+                    env.RELEASE = params.RELEASE
+                    env.ARTIFACT_SHA256 = params.ARTIFACT_SHA256
+                    currentBuild.displayName = "#${env.BUILD_NUMBER} ${params.RELEASE}"
+                }
+                deleteDir()
+                withCredentials([usernamePassword(credentialsId: env.NEXUS_CREDENTIALS_ID,
+                    usernameVariable: 'NEXUS_USER', passwordVariable: 'NEXUS_PASSWORD')]) {
+                    sh '''
+                        mkdir -p download
+                        status=$(curl --fail-with-body --silent --show-error --retry 3 \\
+                            --user "$NEXUS_USER:$NEXUS_PASSWORD" --output download/jenkins-lab.jar \\
+                            --write-out '%{http_code}' \\
+                            "$NEXUS_URL/repository/$NEXUS_REPOSITORY/jenkins-lab/$RELEASE/jenkins-lab.jar")
+                        printf 'Nexus download HTTP %s: %s/jenkins-lab.jar\\n' "$status" "$RELEASE"
+                        printf '%s  %s\\n' "$ARTIFACT_SHA256" download/jenkins-lab.jar | sha256sum --check
+                    '''
+                }
+            }
+        }
+
+        stage('Checkout Ansible') {
+            steps {
+                dir('source') {
+                    checkout scmGit(branches: [[name: params.GIT_REVISION]],
+                        userRemoteConfigs: [[url: env.LAB_REPO_URL]])
+                }
+            }
+        }
+
+        stage('Run Ansible') {
+            steps {
+                withCredentials([sshUserPrivateKey(credentialsId: 'deploy_ssh',
+                    usernameVariable: 'SSH_USER', keyFileVariable: 'SSH_KEY')]) {
+                    sh '''
+                        ansible-playbook -i source/ansible/inventory.ini source/ansible/deploy.yml \\
+                            --user "$SSH_USER" --private-key "$SSH_KEY" \\
+                            --ssh-common-args='-o StrictHostKeyChecking=yes -o UserKnownHostsFile=/run/lab/known_hosts' \\
+                            --extra-vars "release=$RELEASE"
+                    '''
+                }
+                sh '''
+                    health=$(curl --fail --silent --show-error http://app-host:8080/health)
+                    printf 'Application health: %s\\n' "$health"
+                    test "$health" = "status=UP release=$RELEASE"
+                '''
+            }
+        }
+    }
+}

@@ -1,0 +1,56 @@
+---
+- name: Deploy the Jenkins Lab application
+  hosts: application
+  gather_facts: false
+  vars:
+    app_dir: /opt/jenkins-lab
+    artifact_path: "{{ playbook_dir }}/../../download/jenkins-lab.jar"
+    supervisor_config: /etc/lab-supervisord.conf
+
+  tasks:
+    - name: Validate the release ID
+      ansible.builtin.assert:
+        that: release is match('^[0-9]+-[a-f0-9]{12}-[0-9]{14}$')
+
+    - name: Create the release directory
+      ansible.builtin.file:
+        path: "{{ app_dir }}/releases/{{ release }}"
+        state: directory
+        mode: '0755'
+
+    - name: Copy the versioned JAR
+      ansible.builtin.copy:
+        src: "{{ artifact_path }}"
+        dest: "{{ app_dir }}/releases/{{ release }}/jenkins-lab.jar"
+        mode: '0644'
+      notify: Restart application after JAR change
+
+    - name: Configure the application process
+      ansible.builtin.template:
+        src: jenkins-lab.conf.j2
+        dest: "{{ app_dir }}/supervisor.d/jenkins-lab.conf"
+        mode: '0644'
+      notify: Apply Supervisor configuration
+
+    - name: Apply deployment changes before the health check
+      ansible.builtin.meta: flush_handlers
+
+    - name: Wait for the deployed release to respond over HTTP
+      ansible.builtin.uri:
+        url: http://127.0.0.1:8080/health
+        return_content: true
+      register: health
+      until:
+        - health.status == 200
+        - health.content | trim == ('status=UP release=' ~ release)
+      retries: 15
+      delay: 2
+
+  handlers:
+    - name: Apply Supervisor configuration
+      ansible.builtin.command: "supervisorctl -c {{ supervisor_config }} update jenkins-lab"
+      changed_when: true
+
+    - name: Restart application after JAR change
+      ansible.builtin.command: "supervisorctl -c {{ supervisor_config }} restart jenkins-lab"
+      changed_when: true

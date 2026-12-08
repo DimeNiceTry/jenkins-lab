@@ -1,0 +1,6 @@
+.env
+.lab/
+target/
+__pycache__/
+.idea/
+*.iml

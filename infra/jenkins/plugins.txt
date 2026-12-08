@@ -1,0 +1,7 @@
+allure-jenkins-plugin
+credentials-binding
+git
+junit
+pipeline-build-step
+pipeline-model-definition
+workflow-aggregator

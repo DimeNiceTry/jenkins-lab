@@ -1,0 +1,59 @@
+name: jenkins-lab
+
+services:
+  jenkins:
+    build:
+      context: .
+      dockerfile: infra/jenkins/Dockerfile
+    ports:
+      - "127.0.0.1:8085:8080"
+    environment:
+      JAVA_OPTS: -Djenkins.install.runSetupWizard=false -Xmx768m
+      LAB_REPO_URL: ${LAB_REPO_URL:-https://github.com/DimeNiceTry/jenkins-lab.git}
+      JENKINS_ADMIN_PASSWORD: ${JENKINS_ADMIN_PASSWORD:?Run python infra/setup.py}
+      NEXUS_PIPELINE_PASSWORD: ${NEXUS_PIPELINE_PASSWORD:?Run python infra/setup.py}
+      SONAR_TOKEN: ${SONAR_TOKEN:-}
+    volumes:
+      - jenkins-data:/var/jenkins_home
+      - ./.lab/deploy_key:/run/lab/deploy_key:ro
+      - ./.lab/known_hosts:/run/lab/known_hosts:ro
+
+  nexus:
+    image: sonatype/nexus3:latest
+    ports:
+      - "127.0.0.1:8086:8081"
+    environment:
+      INSTALL4J_ADD_VM_PARAMS: -Xms512m -Xmx1200m -XX:MaxDirectMemorySize=1024m
+    volumes:
+      - nexus-data:/nexus-data
+
+  sonarqube:
+    image: sonarqube:community
+    ports:
+      - "127.0.0.1:9005:9000"
+    environment:
+      SONAR_ES_BOOTSTRAP_CHECKS_DISABLE: "true"
+      SONAR_SEARCH_JAVAOPTS: -Xms512m -Xmx512m
+      SONAR_WEB_JAVAOPTS: -Xms256m -Xmx512m
+      SONAR_CE_JAVAOPTS: -Xms256m -Xmx512m
+    volumes:
+      - sonar-data:/opt/sonarqube/data
+      - sonar-extensions:/opt/sonarqube/extensions
+
+  app-host:
+    build:
+      context: .
+      dockerfile: infra/app-host/Dockerfile
+    ports:
+      - "127.0.0.1:8095:8080"
+    volumes:
+      - app-data:/opt/jenkins-lab
+      - ./.lab/deploy_key.pub:/run/lab/authorized_keys:ro
+      - ./.lab/host_key:/run/lab/host_key:ro
+
+volumes:
+  jenkins-data:
+  nexus-data:
+  sonar-data:
+  sonar-extensions:
+  app-data:

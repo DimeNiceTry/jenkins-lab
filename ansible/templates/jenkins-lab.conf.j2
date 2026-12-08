@@ -1,0 +1,9 @@
+[program:jenkins-lab]
+command=/opt/java/openjdk/bin/java -Xmx128m -jar {{ app_dir }}/releases/{{ release }}/jenkins-lab.jar
+environment=APP_RELEASE="{{ release }}"
+autostart=true
+autorestart=true
+startsecs=2
+stopwaitsecs=10
+redirect_stderr=true
+stdout_logfile={{ app_dir }}/jenkins-lab.log

@@ -1,0 +1,6 @@
+.git
+.env
+.lab
+target
+evidence
+__pycache__
