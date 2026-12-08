@@ -30,6 +30,7 @@
         src: jenkins-lab.conf.j2
         dest: "{{ app_dir }}/supervisor.d/jenkins-lab.conf"
         mode: '0644'
+      register: process_config
       notify: Apply Supervisor configuration
 
     - name: Apply deployment changes before the health check
@@ -54,3 +55,4 @@
     - name: Restart application after JAR change
       ansible.builtin.command: "supervisorctl -c {{ supervisor_config }} restart jenkins-lab"
       changed_when: true
+      when: not process_config.changed

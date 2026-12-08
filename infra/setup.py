@@ -1,12 +1,13 @@
 """Start the local Jenkins lab and configure Nexus and SonarQube."""
 
 import base64
+from http.client import HTTPException
 import json
 from pathlib import Path
 import secrets
 import subprocess
 import time
-from urllib.error import HTTPError, URLError
+from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
@@ -75,9 +76,10 @@ def request(url, method='GET', data=None, auth=None, content_type='application/j
         else:
             body = data.encode()
     with urlopen(Request(url, body, headers, method=method), timeout=15) as response:
-        if 'application/json' in response.headers.get('Content-Type', ''):
-            return json.load(response)
-        return response.read().decode()
+        content = response.read()
+        if content and 'application/json' in response.headers.get('Content-Type', ''):
+            return json.loads(content)
+        return content.decode()
 
 
 def wait_for(label, check):
@@ -87,7 +89,7 @@ def wait_for(label, check):
             if check():
                 print(f'{label} is ready', flush=True)
                 return
-        except (URLError, TimeoutError):
+        except (OSError, HTTPException):
             pass
         time.sleep(4)
     raise RuntimeError(f'{label} did not become ready in 10 minutes')
