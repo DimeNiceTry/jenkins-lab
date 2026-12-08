@@ -30,7 +30,7 @@ python infra/setup.py
 
 В Jenkins откройте **jenkins-lab-build → Build Now**. Задание деплоя запускается автоматически после проверки Quality Gate и публикации артефакта. У завершившейся сборки доступны **Console Output**, **Test Result** и **Allure Report**.
 
-Проверка приложения после деплоя:
+### Проверка приложения после деплоя
 
 ```powershell
 curl.exe -fsS http://localhost:8095/health
@@ -40,3 +40,16 @@ curl.exe -fsS http://localhost:8095/greet/Ada%20Lovelace
 `/health` возвращает `status=UP release=<идентификатор релиза>`. Второй запрос возвращает `Hello, Ada Lovelace!`.
 
 Остановить стенд с сохранением данных можно командой `docker compose stop`.
+
+## Контрольный запуск
+
+Сборка `jenkins-lab-build #2` автоматически запустила `jenkins-lab-deploy #1`. Оба задания завершились с `SUCCESS`. Приложение ответило на `/health` с идентификатором релиза `2-fcf1b1c8e800-20261208102223`.
+
+Скриншоты сняты со страниц Jenkins Console Output и отчёта Allure.
+
+- [Сборка JAR, 9 тестов JUnit и публикация отчёта Allure](evidence/01-jenkins-build-tests-allure.png)
+- [SonarQube Quality Gate и загрузка JAR в Nexus](evidence/02-jenkins-build-sonar-nexus.png)
+- [Автоматический запуск задания деплоя](evidence/06-jenkins-build-trigger.png)
+- [Скачивание JAR из Nexus и проверка SHA-256](evidence/03-jenkins-deploy-download.png)
+- [Ansible, проверка `/health` и завершение деплоя](evidence/04-jenkins-deploy-ansible.png)
+- [Отчёт Allure](evidence/05-allure-report.png)
