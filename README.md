@@ -7,7 +7,7 @@
 | [`jenkins-lab-build`](Jenkinsfile) | Checkout, сборка на JDK 17 и Maven, тесты JUnit, публикация Allure, анализ SonarQube с проверкой Quality Gate, загрузка JAR в Nexus и вызов задания деплоя |
 | [`jenkins-lab-deploy`](Jenkinsfile.deploy) | Скачивание JAR из Nexus, проверка SHA-256, checkout Ansible-кода из того же Git-коммита, деплой по SSH и проверка номера релиза через `/health` |
 
-Nexus хранит релизы в репозитории `lab-artifacts` формата Raw Hosted. У каждого релиза отдельный путь. Плейбук устанавливает JAR на отдельный Linux-хост `app-host` и запускает его под Supervisor.
+Nexus Repository OSS 3.76.1 хранит релизы в репозитории `lab-artifacts` формата Raw Hosted. У каждого релиза отдельный путь. Плейбук устанавливает JAR на отдельный Linux-хост `app-host` и запускает его под Supervisor.
 
 ## Запуск стенда
 

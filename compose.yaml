@@ -19,13 +19,13 @@ services:
       - ./.lab/known_hosts:/run/lab/known_hosts:ro
 
   nexus:
-    image: sonatype/nexus3:latest
+    image: sonatype/nexus3:3.76.1
     ports:
       - "127.0.0.1:8086:8081"
     environment:
       INSTALL4J_ADD_VM_PARAMS: -Xms512m -Xmx1200m -XX:MaxDirectMemorySize=1024m
     volumes:
-      - nexus-data:/nexus-data
+      - nexus-oss-data:/nexus-data
 
   sonarqube:
     image: sonarqube:community
@@ -53,7 +53,7 @@ services:
 
 volumes:
   jenkins-data:
-  nexus-data:
+  nexus-oss-data:
   sonar-data:
   sonar-extensions:
   app-data:
